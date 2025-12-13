@@ -7,6 +7,7 @@ import {
   FlashStateType,
 } from "./const";
 import { hardReset } from "./util/reset";
+import { watchdogReset } from "./util/watchdog-reset";
 
 export const flash = async (
   onEvent: (state: FlashState) => void,
@@ -216,10 +217,19 @@ export const flash = async (
     },
   });
 
-  await hardReset(transport);
+  // reset the device after flashing
+  if (chipFamily === "ESP32-S3") {
+    await watchdogReset(esploader);
+  } else {
+    await hardReset(transport);
+  }
 
   console.log("DISCONNECT");
-  await transport.disconnect();
+  try {
+    await transport.disconnect();
+  } catch (error) {
+    console.warn("Error during transport disconnect:", error);
+  }
 
   fireStateEvent({
     state: FlashStateType.FINISHED,
