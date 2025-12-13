@@ -660,6 +660,7 @@ export class EwtInstallDialog extends LitElement {
     } else if (this._installState.state === FlashStateType.FINISHED) {
       heading = undefined;
       const supportsImprov = this._client !== null;
+      const isEsp32S3 = this._installState.chipFamily === "ESP32-S3";
       content = html`
         <ewt-page-message
           slot="content"
@@ -668,16 +669,24 @@ export class EwtInstallDialog extends LitElement {
         ></ewt-page-message>
 
         <div slot="actions">
-          <ew-text-button
-            @click=${() => {
-              this._state =
-                supportsImprov && this._installErase
-                  ? "PROVISION"
-                  : "DASHBOARD";
-            }}
-          >
-            Next
-          </ew-text-button>
+          ${isEsp32S3
+            ? html`
+                <ew-text-button @click=${this._closeDialog}>
+                  Close
+                </ew-text-button>
+              `
+            : html`
+                <ew-text-button
+                  @click=${() => {
+                    this._state =
+                      supportsImprov && this._installErase
+                        ? "PROVISION"
+                        : "DASHBOARD";
+                  }}
+                >
+                  Next
+                </ew-text-button>
+              `}
         </div>
       `;
     } else if (this._installState.state === FlashStateType.ERROR) {
@@ -921,11 +930,19 @@ export class EwtInstallDialog extends LitElement {
         this._installState = state;
 
         if (state.state === FlashStateType.FINISHED) {
-          sleep(100)
-            // Flashing closes the port
-            .then(() => this.port.open({ baudRate: 115200, bufferSize: 8192 }))
-            .then(() => this._initialize(true))
-            .then(() => this.requestUpdate());
+          if (state.chipFamily === "ESP32-S3") {
+            sleep(100)
+              .then(() => {
+                this._client = null;
+                this.requestUpdate();
+              });
+          } else {
+            sleep(100)
+              // Flashing closes the port
+              .then(() => this.port.open({ baudRate: 115200, bufferSize: 8192 }))
+              .then(() => this._initialize(true))
+              .then(() => this.requestUpdate());
+          }
         } else if (state.state === FlashStateType.ERROR) {
           sleep(100)
             // Flashing closes the port
